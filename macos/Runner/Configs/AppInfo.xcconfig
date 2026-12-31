@@ -5,10 +5,10 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = makam_flutter
+PRODUCT_NAME = Makam
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.yaysoftwares.makamFlutter
+PRODUCT_BUNDLE_IDENTIFIER = com.yaysoftwares.makam
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.yaysoftwares. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Yay Softwares. All rights reserved.

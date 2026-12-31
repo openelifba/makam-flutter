@@ -1,4 +1,4 @@
-package com.yaysoftwares.makam_flutter
+package com.yaysoftwares.makam
 
 import io.flutter.embedding.android.FlutterActivity
 
