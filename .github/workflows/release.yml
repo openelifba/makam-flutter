@@ -35,35 +35,6 @@ jobs:
       # like `v26.10.0-40` means version name 26.10.0 and build number 40, and
       # both store jobs build with exactly those values. A manual dispatch has
       # no tag, so it falls back to pubspec.yaml's `version: x.y.z+N`.
-      # The maps need a Mapbox token baked in with --dart-define. Without one
-      # they fall back to tile.openstreetmap.org, whose usage policy does not
-      # allow app traffic. It must be a public pk.* token WITHOUT URL
-      # restrictions: the app sends no Referer, so seyyar-fe's web token
-      # (restricted to seyyar.live) is refused with 403. Probe a tile the way
-      # the app fetches it so a restricted token fails here, not in the store.
-      - name: Require a working Mapbox token
-        timeout-minutes: 2
-        shell: bash
-        env:
-          MAPBOX_ACCESS_TOKEN: ${{ vars.MAPBOX_ACCESS_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ "${MAPBOX_ACCESS_TOKEN:-}" != pk.* ]]; then
-            echo "::error::Repository variable MAPBOX_ACCESS_TOKEN is missing or not a public pk.* token (see .github/RELEASE_SECRETS.md)."
-            exit 1
-          fi
-          curl_exit=0
-          status="$(curl -s --connect-timeout 10 --max-time 30 -o /dev/null -w '%{http_code}' \
-            "https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/13/4400/2686@2x?access_token=${MAPBOX_ACCESS_TOKEN}" 2>/dev/null)" || curl_exit=$?
-          if [[ "$curl_exit" -ne 0 ]]; then
-            echo "::error::Failed to reach api.mapbox.com while verifying MAPBOX_ACCESS_TOKEN (curl exit $curl_exit; 10s connect / 30s total timeout). Check runner network connectivity or Mapbox status."
-            exit 1
-          fi
-          if [[ "$status" != 200 ]]; then
-            echo "::error::Mapbox refused a tile request with MAPBOX_ACCESS_TOKEN (HTTP $status). Use a token with no URL restrictions, e.g. a dedicated mobile token (see .github/RELEASE_SECRETS.md)."
-            exit 1
-          fi
-
       - name: Resolve version and build number
         id: version
         timeout-minutes: 1
@@ -101,9 +72,6 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          # Pinned: an unpinned "stable" picked up 3.50.0 on 2026-11-12, which deprecates
-          # package:flutter/material.dart and fails `flutter analyze` on every file.
-          flutter-version: 3.47.9
           # cache: true would keep a 2.2 GB tarball of the SDK in Actions cache
           # storage. On this persistent self-hosted runner the SDK already sits
           # in $RUNNER_TOOL_CACHE and pub in ~/.pub-cache, so a run 40787143605
@@ -130,7 +98,7 @@ jobs:
     # mistaken for the repo's build or test check.
     name: Publish AAB to Google Play
     needs: test
-    runs-on: [self-hosted, macOS, seyyar]
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -152,9 +120,6 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          # Pinned: an unpinned "stable" picked up 3.50.0 on 2026-11-12, which deprecates
-          # package:flutter/material.dart and fails `flutter analyze` on every file.
-          flutter-version: 3.47.9
           # Same reasoning as the pre-flight job: the SDK is already installed on
           # this runner, so caching it costs minutes per job and saves nothing.
           cache: false
@@ -253,8 +218,6 @@ jobs:
           flutter build appbundle --release
           --build-name=${{ needs.test.outputs.build_name }}
           --build-number=${{ needs.test.outputs.build_number }}
-          --dart-define=MAPBOX_ACCESS_TOKEN=${{ vars.MAPBOX_ACCESS_TOKEN }}
-          --dart-define=MAPBOX_STYLE=${{ vars.MAPBOX_STYLE }}
 
       # Kept on every run: Google requires the very first AAB of a new app to
       # be uploaded by hand in Play Console, so this is where it comes from.
@@ -275,7 +238,7 @@ jobs:
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: live.seyyar.nativeapp
+          packageName: com.yaysoftwares.makam
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
           track: ${{ vars.PLAYCLOSED_TRACK }}
           status: completed
@@ -288,7 +251,7 @@ jobs:
   ios-testflight:
     name: Publish IPA to App Store Connect
     needs: test
-    runs-on: [self-hosted, macOS, seyyar]
+    runs-on: [self-hosted, macOS]
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -300,9 +263,6 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          # Pinned: an unpinned "stable" picked up 3.50.0 on 2026-11-12, which deprecates
-          # package:flutter/material.dart and fails `flutter analyze` on every file.
-          flutter-version: 3.47.9
           # Same reasoning as the pre-flight job: the SDK is already installed on
           # this runner, so caching it costs minutes per job and saves nothing.
           cache: false
@@ -473,8 +433,6 @@ jobs:
           flutter build ios --release --config-only
           --build-name=${{ needs.test.outputs.build_name }}
           --build-number=${{ needs.test.outputs.build_number }}
-          --dart-define=MAPBOX_ACCESS_TOKEN=${{ vars.MAPBOX_ACCESS_TOKEN }}
-          --dart-define=MAPBOX_STYLE=${{ vars.MAPBOX_STYLE }}
 
       # Sign and archive with cloud signing. `-allowProvisioningUpdates` plus the
       # API key lets xcodebuild create/refresh the Xcode-managed profiles on the
