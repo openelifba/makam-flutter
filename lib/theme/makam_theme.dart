@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MakamColors {
   static const Color bg = Color.fromRGBO(20, 20, 26, 1.0);
